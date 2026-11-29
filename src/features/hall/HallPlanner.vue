@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Armchair, ChevronDown, CircleHelp, Crosshair, DoorOpen, LampCeiling, Layers, Music2, Plus, SlidersHorizontal, Speaker, Spotlight, Trash2 } from '@lucide/vue'
-import { sortedSegments, type Segment } from '../../domain/event'
+import { Armchair, ChevronDown, CircleHelp, Crosshair, DoorOpen, LampCeiling, Layers, Music2, Plus, SlidersHorizontal, Sparkles, Speaker, Spotlight, Trash2 } from '@lucide/vue'
+import { recommendSeats, seatExposureItems, skippedIds, type WatchChoice } from '../../domain/advice'
+import { FILTER_NAMES, sortedSegments, type Filter, type Segment } from '../../domain/event'
 import { COVERAGE_LABELS, DEVICE_LABELS, EMPTY_LANDMARKS, HALL_LIMITS, MAX_DEVICES, covers, coverageType, devicesForProgram, hallSeats, isCeilingLight, newDevice, type Device, type DeviceKind, type Hall, type HallSelection, type Landmarks, type Point } from '../../domain/hall'
 import HallMap from './HallMap.vue'
 
-const props = defineProps<{ hall: Hall; segments: Segment[]; editable?: boolean }>()
+const props = defineProps<{ hall: Hall; segments: Segment[]; editable?: boolean; concerns?: Filter[]; choices?: Record<string, WatchChoice> }>()
 const emit = defineEmits<{ update: [hall: Hall]; selection: [selection: HallSelection] }>()
 const program = ref('')
 const selectedSeat = ref('')
@@ -38,6 +39,12 @@ const totals = computed(() => {
   return { sound, light, both }
 })
 const currentCount = computed(() => current.value ? seats.value.filter(seat => covers(current.value!, seat)).length : 0)
+const exclude = computed(() => skippedIds(props.choices))
+const advice = computed(() => !props.editable && (props.concerns?.length ?? 0) ? recommendSeats(props.hall, props.segments, props.concerns!, exclude.value) : [])
+const picks = computed(() => advice.value.slice(0, 3))
+const recommendedIds = computed(() => picks.value.map(item => item.seat.id))
+const seatExposure = computed(() => seat.value && (props.concerns?.length ?? 0) ? seatExposureItems(props.hall, props.segments, props.concerns!, seat.value, exclude.value) : [])
+const concernsText = computed(() => (props.concerns ?? []).map(concern => FILTER_NAMES[concern]).join('、'))
 
 watch(programs, () => { if (program.value && !programs.value.some(item => item.id === program.value)) program.value = '' })
 watch(seats, () => { if (selectedSeat.value && !seat.value) selectedSeat.value = '' })
@@ -110,9 +117,10 @@ function toggleProgram(id: string, checked: boolean) {
 
     <div class="hall-workspace">
       <div class="hall-map-column">
-        <HallMap :hall="hall" :devices="visibleDevices" :overlays="overlays" :seat-id="selectedSeat" :device-id="selectedDevice" :editable="!!editable" :placing="placing" :show-lights="layers.includes('light')" @seat="selectedSeat = $event" @device="selectDevice" @place="placeDevice" />
+        <HallMap :hall="hall" :devices="visibleDevices" :overlays="overlays" :seat-id="selectedSeat" :device-id="selectedDevice" :editable="!!editable" :placing="placing" :show-lights="layers.includes('light')" :highlighted="recommendedIds" @seat="selectedSeat = $event" @device="selectDevice" @place="placeDevice" />
         <ul class="hall-legend" aria-label="座位颜色图例">
           <li v-for="(label, tone) in COVERAGE_LABELS" :key="tone"><span :class="['hall-dot', tone]"></span>{{ label }}</li>
+          <li v-if="recommendedIds.length"><span class="hall-dot recommended"></span>推荐座位</li>
         </ul>
         <p v-if="placing" class="hall-map-notice" role="status">点击平面图中的新位置，或使用设备设置中的位置滑杆。</p>
         <p v-else-if="layers.length < 2" class="hall-map-notice">图上只显示所选图层；座位详情和统计仍包含当前节目的全部覆盖。</p>
@@ -160,12 +168,37 @@ function toggleProgram(id: string, checked: boolean) {
           </details>
         </div>
 
+        <aside v-if="!editable && picks.length" class="hall-advice-panel" aria-label="推荐座位">
+          <div class="hall-side-heading"><h3><Sparkles :size="17" aria-hidden="true" /> 帮你挑座位</h3><span>受{{ concernsText }}影响较少</span></div>
+          <ol class="hall-advice-list">
+            <li v-for="(pick, index) in picks" :key="pick.seat.id">
+              <button type="button" class="hall-advice-seat" :aria-pressed="selectedSeat === pick.seat.id" @click="selectedSeat = pick.seat.id">
+                <span class="hall-advice-rank">{{ index + 1 }}</span>
+                <span class="hall-advice-name">{{ pick.seat.label }}</span>
+                <span class="hall-advice-reason">{{ pick.items.length ? pick.items.length + ' 个节目与你有关' : '无相关覆盖' }}</span>
+              </button>
+            </li>
+          </ol>
+          <p class="hall-advice-hint">按你关注的「{{ concernsText }}」计算；已跳过的节目不参与推荐。</p>
+        </aside>
+
         <aside class="hall-seat-panel" aria-label="座位详情">
           <div class="hall-side-heading"><h3><Armchair :size="18" aria-hidden="true" /> 座位详情</h3><span>点选查看</span></div>
           <div v-if="seat" class="hall-seat-detail" aria-live="polite">
             <p class="hall-seat-name">{{ seat.label }}</p>
             <p class="hall-seat-status"><span :class="['hall-dot', seatTone]"></span>{{ seat.block }} · {{ seatDevices.length ? COVERAGE_LABELS[seatTone] : '当前节目未标记覆盖' }}</p>
             <ul v-if="seatDevices.length" class="hall-affectors"><li v-for="device in seatDevices" :key="device.id"><span :class="['hall-dot', device.kind]"></span>{{ device.name }}</li></ul>
+            <div v-if="concerns?.length" class="hall-seat-concerns">
+              <h4>整场与你有关</h4>
+              <ul v-if="seatExposure.length">
+                <li v-for="item in seatExposure" :key="item.segment.id">
+                  <span class="hall-concern-time">{{ item.segment.start }}</span>
+                  <span class="hall-concern-title">{{ item.segment.title }}</span>
+                  <span class="hall-concern-detail">{{ item.concerns.map(concern => FILTER_NAMES[concern]).join('、') }} · {{ item.devices.join('、') }}</span>
+                </li>
+              </ul>
+              <p v-else class="hall-control-hint">这个座位在所选节目范围内没有相关覆盖。</p>
+            </div>
             <button class="hall-clear" type="button" @click="selectedSeat = ''">取消选择</button>
           </div>
           <div v-else class="hall-seat-placeholder"><Armchair :size="36" :stroke-width="1.5" aria-hidden="true" /><p class="hall-seat-empty">点一下座位，查看哪些设备的覆盖范围会到这里。</p></div>

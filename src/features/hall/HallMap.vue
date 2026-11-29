@@ -3,7 +3,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { Check, Focus, LampCeiling, Map, Minus, Plus, Speaker, Spotlight } from '@lucide/vue'
 import { COVERAGE_LABELS, DEVICE_LABELS, HALL_DEPTH, HALL_WIDTH, HALL_WINDOW_ROWS, coverageType, covers, hallFacilities, hallSeats, isCeilingLight, sectorPath, type Device, type Hall, type Point, type Seat } from '../../domain/hall'
 
-const props = defineProps<{ hall: Hall; devices: Device[]; overlays: Device[]; seatId: string; deviceId: string; editable: boolean; placing: boolean; showLights: boolean }>()
+const props = defineProps<{ hall: Hall; devices: Device[]; overlays: Device[]; seatId: string; deviceId: string; editable: boolean; placing: boolean; showLights: boolean; highlighted?: string[] }>()
 const emit = defineEmits<{ seat: [id: string]; device: [id: string]; place: [point: Point] }>()
 const clip = useId()
 const map = ref<HTMLElement>()
@@ -108,7 +108,7 @@ watch(zoom, (value, old) => {
           </template>
         </svg>
         <div class="hall-seats" role="group" aria-label="座位，使用方向键移动焦点">
-          <button v-for="seat in annotatedSeats" :key="seat.id" type="button" :data-seat="seat.id" :class="['hall-seat', 'seat-' + seat.tone]" :style="position(seat)" :tabindex="!placing && focusedSeat === seat.id ? 0 : -1" :aria-label="seat.label + '，' + COVERAGE_LABELS[seat.tone]" :title="seat.label + ' · ' + COVERAGE_LABELS[seat.tone]" :aria-pressed="seat.id === seatId" @focus="focusedSeat = seat.id" @keydown="moveFocus($event, seat)" @click="!placing && emit('seat', seat.id)"><Check v-if="seat.id === seatId" aria-hidden="true" :stroke-width="3" /><span v-else>{{ seat.id }}</span></button>
+          <button v-for="seat in annotatedSeats" :key="seat.id" type="button" :data-seat="seat.id" :class="['hall-seat', 'seat-' + seat.tone, { 'seat-recommended': props.highlighted?.includes(seat.id) }]" :style="position(seat)" :tabindex="!placing && focusedSeat === seat.id ? 0 : -1" :aria-label="(props.highlighted?.includes(seat.id) ? '推荐座位，' : '') + seat.label + '，' + COVERAGE_LABELS[seat.tone]" :title="(props.highlighted?.includes(seat.id) ? '推荐 · ' : '') + seat.label + ' · ' + COVERAGE_LABELS[seat.tone]" :aria-pressed="seat.id === seatId" @focus="focusedSeat = seat.id" @keydown="moveFocus($event, seat)" @click="!placing && emit('seat', seat.id)"><Check v-if="seat.id === seatId" aria-hidden="true" :stroke-width="3" /><span v-else>{{ seat.id }}</span></button>
         </div>
         <template v-for="{ device, off } in markers" :key="device.id">
           <button v-if="editable" type="button" :class="['hall-marker', device.kind, { 'marker-ceiling': isCeilingLight(device), 'marker-off': off, 'marker-current': device.id === deviceId }]" :style="position(device)" :title="device.name" :aria-label="'选取 ' + device.name" :aria-pressed="device.id === deviceId" :tabindex="placing ? -1 : 0" @click="!placing && emit('device', device.id)"><component :is="deviceIcon(device)" aria-hidden="true" /></button>
