@@ -214,3 +214,57 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hall-program > svg { display: none; }
   .hall-seat { border-bottom-width: 1px; }
 }
+
+/* 知会选择：我在意 → 推荐座位 → 时间线标注 → 我的观演计划 */
+.filter-box.concern-box { margin: 19px 0 22px; border: var(--poster-line); border-radius: 16px; box-shadow: var(--poster-shadow); background: var(--paper); }
+.filter-box.concern-box legend { display: inline-block; padding: 1px 10px; border: 1.5px solid var(--ink); border-radius: 7px; background: var(--lilac); font-size: 1rem; font-weight: 800; letter-spacing: .04em; }
+.filter-box.concern-box .filter-option { border: 1.5px solid #b9a9c6; background: var(--paper); }
+.filter-box.concern-box .filter-description { font-size: .78rem; }
+
+.hall-advice-panel { border: var(--poster-line); border-radius: 13px; box-shadow: 2px 2px 0 var(--ink); background: #fff3cf; padding: 13px; overflow-wrap: anywhere; }
+.hall-advice-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.hall-advice-seat { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 9px; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--paper); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.hall-advice-seat:hover, .hall-advice-seat[aria-pressed="true"] { background: var(--mint); }
+.hall-advice-rank { display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--ink); color: #fff8ee; font: 800 .7rem var(--mono); }
+.hall-advice-name { font-size: .85rem; font-weight: 750; }
+.hall-advice-reason { margin-inline-start: auto; padding: 1px 7px; border-radius: 999px; background: #ffffffad; font-size: .71rem; font-weight: 650; color: var(--pine); white-space: nowrap; }
+.hall-advice-hint { margin: 8px 1px 0; font-size: .72rem; color: var(--muted); }
+
+.hall-seat.seat-recommended { outline: 2.5px solid #ffd166; outline-offset: 1.5px; z-index: 1; }
+.hall-seat.seat-recommended > span { opacity: 1; }
+.hall-dot.recommended { background: transparent; border: 2.5px solid #ffd166; border-radius: 50%; }
+
+.hall-seat-concerns { margin-top: 8px; border-top: 1px dashed #baa9be; padding-top: 8px; }
+.hall-seat-concerns h4 { margin: 0 0 6px; font-size: .78rem; color: var(--pine); }
+.hall-seat-concerns ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hall-seat-concerns li { display: grid; grid-template-columns: auto 1fr; gap: 3px 7px; align-items: baseline; }
+.hall-concern-time { font: 700 .74rem var(--mono); background: var(--lilac); border-radius: 5px; padding: 1px 5px; }
+.hall-concern-title { font-size: .8rem; font-weight: 700; }
+.hall-concern-detail { grid-column: 1 / -1; font-size: .72rem; color: var(--muted); }
+
+.concern-badge { display: inline-block; margin-inline-start: 9px; padding: 1px 9px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: .66rem; font-weight: 800; letter-spacing: .05em; vertical-align: .16em; rotate: 1.5deg; }
+.concern-badge.concern-alert { background: #ffd9c2; color: #8a2f14; }
+.concern-badge.concern-uncertain { background: #ffe9a8; color: #6b5210; }
+
+.choice-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+.choice-button { min-height: 30px; padding: 3px 13px; border: 1.5px solid #b9a9c6; border-radius: 8px; background: var(--paper); color: var(--muted); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+.choice-button:hover { background: var(--lilac); color: var(--ink); }
+.program-row.choice-watch .choice-button:nth-child(1) { background: var(--mint); border-color: var(--ink); color: var(--ink); }
+.program-row.choice-skip .choice-button:nth-child(2) { background: #ffd9c2; border-color: var(--ink); color: #7c2d12; }
+.program-row.choice-pending .choice-button:nth-child(3) { background: #efe6f7; border-color: var(--ink); color: var(--ink); }
+.program-row.choice-watch { border-left-color: #2f8f68; }
+.program-row.choice-skip { opacity: .62; border-left-color: #b9a9c6; }
+.program-row.choice-skip .program-details h3 { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: #8a7a9e; }
+
+.aside-card.plan-card { border: 1.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); background: #fff3cf; }
+.plan-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 0; }
+.plan-counts div { border: 1.5px solid var(--ink); border-radius: 9px; background: var(--paper); padding: 6px 4px; text-align: center; }
+.plan-counts dt { font-size: .7rem; color: var(--muted); }
+.plan-counts dd { margin: 2px 0 0; font: 800 1.05rem var(--mono); }
+.plan-skip-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: .78rem; color: var(--muted); }
+.plan-skip-list strong { font: 700 .74rem var(--mono); background: #ffd9c2; border-radius: 5px; padding: 1px 5px; margin-inline-end: 5px; }
+
+@media (max-width: 650px) {
+  .choice-button { padding-inline: 10px; font-size: .74rem; }
+  .hall-advice-reason { display: none; }
+}
