@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { confirmedReentry, EventSchema, FILTER_NAMES, REENTRY_NAMES, sortedSegments, STATUS_NAMES, validateEvent, type EventCard } from '../../domain/event'
 import { DEVICE_LABELS, devicesForProgram, hallSeats } from '../../domain/hall'
+import { visitGuide } from '../../domain/visitGuide'
 
 export const MAX_FRAGMENT_LENGTH = 4_096
 const PREFIX = '#card='
@@ -68,6 +69,7 @@ export function toPlainText(event: EventCard): string {
   const e = parsed.value
   const lines = [e.title + (e.isDemo ? '（虚构场次）' : ''), e.date + (e.venue ? ' · ' + e.venue : ''), '安静区：' + (e.quietArea || '位置未确认'), '信息来源：' + (e.source || '未填写'), '核实时间：' + (e.checkedAt ? e.checkedAt.replace('T', ' ') : '未填写')]
   const returnTimes = confirmedReentry(e.segments).map(s => s.start + '–' + s.end)
+  for (const stop of visitGuide(e).stops.filter(stop => stop.key !== 'rest')) lines.push(stop.title + (stop.detail ? '：' + stop.detail : ''))
   lines.push('已确认返场：' + (returnTimes.join('、') || '尚无已确认的时段'), '', '节目时间线（预计）')
   for (const s of sortedSegments(e.segments)) {
     lines.push(s.start + '–' + s.end + ' ' + s.title, FILTER_NAMES.sound + '：' + STATUS_NAMES[s.sound] + '；' + FILTER_NAMES.flash + '：' + STATUS_NAMES[s.flash] + '；' + REENTRY_NAMES[s.reentry])
@@ -75,6 +77,7 @@ export function toPlainText(event: EventCard): string {
       const devices = devicesForProgram(e.hall, s.id)
       if (devices.length) lines.push('图上启用设备：' + devices.map(device => DEVICE_LABELS[device.kind] + ' · ' + device.name).join('、'))
     }
+    if (s.cue) lines.push('感官提示：' + s.cue)
     if (s.note) lines.push(s.note)
     if (s.reentryNote) lines.push(s.reentryNote)
   }
