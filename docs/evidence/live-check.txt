@@ -1,0 +1,12 @@
+# 公网验收原始记录
+时间：2026-11-29 10:42:32 CST
+
+## 页面与静态资源
+index  status=200 type=text/html; charset=utf-8 bytes=58046
+<title>开场前｜校园演出感官预告</title>
+js     status=200 bytes=152097
+css    status=200 bytes=52065
+
+## 390px 视口测量（Chrome CDP）
+{"innerWidth":390,"scrollWidth":390,"body":390,"clientWidth":390,"widest":[]}
+exceptions: 0
