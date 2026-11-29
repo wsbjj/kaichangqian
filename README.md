@@ -27,6 +27,8 @@ npm run build   # TypeScript 检查并构建到 dist/
 
 在样例、主办方预览或只读页点击「导出卡通卡片」，可以预览并下载 PNG。图片包含当前节目下的礼堂覆盖、选中的座位、完整节目时间线和安静区等信息；生成过程在浏览器本地完成。
 
+「开场前，一眼看重点」会分别提取突发强声、闪光待确认和可重新入场的时段。主办方可补充开放入场时间、到场路线、场馆设施、现场求助，以及每段演出的感官提示和触发时机。这些信息随草稿、只读链接和导出卡片保存。设计参考 [Guthrie Theater 的感官提示指南](https://www.guthrietheater.org/globalassets/5-plan-your-visit/accessibility/sensoryguide-guysanddolls.pdf) 和 [Barbican 的场馆 Visual Story](https://www.barbican.org.uk/sites/default/files/documents/2024-12/A%20Midsummer%20Night%27s%20Dream%20Visual%20Story%20Guide.pdf)。
+
 1. 在样例页勾选「突发强声」和「闪光」。19:10 乐队段会标出已知强声，19:00 主持开场会单列为闪光未确认。返场栏只列 19:25 中场休息。
 2. 点击「主办方编辑」，修改活动和节目。可以把未填完的表单保存为本地草稿；刷新后再次打开编辑页即可恢复。
 3. 点击「预览观演卡」，按字段提示修正错误。预览页底部可生成只读链接，也可以使用文字版。

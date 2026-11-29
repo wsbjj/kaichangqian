@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import { Eye, Plus, Save } from '@lucide/vue'
 import { emptySegment, LIMITS, MAX_SEGMENTS, STATES, STATUS_NAMES, validateEvent, type EventCard, type FieldErrors } from '../../domain/event'
 import { emptyHall, type Hall } from '../../domain/hall'
 import HallPlanner from '../hall/HallPlanner.vue'
@@ -34,6 +35,12 @@ async function removeSegment(index: number) {
   document.getElementById(neighbor ? 'title-' + neighbor.id : 'add-segment')?.focus()
 }
 function updateHall(hall: Hall) { props.event.hall = hall; edited() }
+function updateVisit(key: 'doors' | 'arrival' | 'facilities' | 'help', value: string) {
+  const visit = { ...props.event.visit, [key]: value }
+  if (!value) delete visit[key]
+  if (Object.keys(visit).length) props.event.visit = visit
+  else delete props.event.visit
+}
 const hallError = computed(() => Object.entries(errors.value).find(([key]) => key === 'hall' || key.startsWith('hall.'))?.[1])
 async function preview() {
   const result = validateEvent(props.event)
@@ -87,6 +94,15 @@ const reentryLabels = { yes: '可在此段返回', no: '此段不可返回', unk
         </div>
         <label class="check-field"><input v-model="event.isDemo" type="checkbox" /> 在观演卡中标注「虚构场次」</label>
       </section>
+      <section class="form-panel" aria-labelledby="visit-fields">
+        <h2 id="visit-fields">到场指南</h2><p class="panel-hint">填写已确认的安排，留空的项目不显示在观演卡上。</p>
+        <div class="field-grid">
+          <label class="field">开放入场时间<input type="time" :value="event.visit?.doors" :aria-invalid="!!errors['visit.doors']" @input="updateVisit('doors', ($event.target as HTMLInputElement).value)" /><span v-if="errors['visit.doors']" class="field-error">{{ errors['visit.doors'] }}</span></label>
+          <label class="field">到场路线<input :value="event.visit?.arrival" :maxlength="LIMITS.visit" placeholder="从哪个入口进，怎样找到主厅" @input="updateVisit('arrival', ($event.target as HTMLInputElement).value)" /></label>
+          <label class="field">场馆设施<input :value="event.visit?.facilities" :maxlength="LIMITS.visit" placeholder="例如洗手间、电梯或无台阶路线" @input="updateVisit('facilities', ($event.target as HTMLInputElement).value)" /></label>
+          <label class="field">现场求助<input :value="event.visit?.help" :maxlength="LIMITS.visit" placeholder="例如主厅入口的志愿者" @input="updateVisit('help', ($event.target as HTMLInputElement).value)" /></label>
+        </div>
+      </section>
       <section class="form-panel" aria-labelledby="program-fields">
         <div class="form-heading"><h2 id="program-fields">节目安排</h2><span>{{ event.segments.length }} / {{ MAX_SEGMENTS }} 段</span></div>
         <p class="panel-hint">节目按开始时间展示。首版只支持单日活动。</p>
@@ -108,14 +124,19 @@ const reentryLabels = { yes: '可在此段返回', no: '此段不可返回', unk
             <label class="field">重新入场<select v-model="s.reentry"><option v-for="key in STATES" :key="key" :value="key">{{ reentryLabels[key] }}</option></select></label>
           </div>
           <div class="field-grid notes-grid">
+            <label class="field">感官提示与触发时机<input :value="s.cue" :maxlength="LIMITS.cue" placeholder="例如：乐队一开场就有一记重鼓声" @input="s.cue = ($event.target as HTMLInputElement).value || undefined" /></label>
             <label class="field">声光说明<textarea v-model="s.note" rows="2" :maxlength="LIMITS.note" placeholder="例如：开头有突然的重鼓声" /></label>
             <label class="field">离场或返回说明<textarea v-model="s.reentryNote" rows="2" :maxlength="LIMITS.note" placeholder="例如：中场时可从侧门返回" /></label>
           </div>
         </fieldset>
-        <button id="add-segment" type="button" class="button" :disabled="event.segments.length >= MAX_SEGMENTS" @click="addSegment">＋ 添加节目</button>
+        <button id="add-segment" type="button" class="button" :disabled="event.segments.length >= MAX_SEGMENTS" @click="addSegment"><Plus :size="16" aria-hidden="true" /> 添加节目</button>
         <span class="sr-only" role="status">{{ feedback }}</span>
       </section>
-      <div class="editor-actions"><button class="button" type="button" @click="emit('save')">保存本地草稿</button><button class="button primary" type="submit">预览观演卡</button><span role="status" class="action-status">{{ draftNotice }}</span></div>
+      <div class="editor-actions">
+        <button class="button" type="button" @click="emit('save')"><Save :size="16" aria-hidden="true" /> 保存本地草稿</button>
+        <button class="button primary" type="submit"><Eye :size="16" aria-hidden="true" /> 预览观演卡</button>
+        <span role="status" class="action-status">{{ draftNotice }}</span>
+      </div>
     </form>
   </section>
 </template>

@@ -3,6 +3,7 @@ import { COVERAGE_LABELS, HALL_DEPTH, HALL_WIDTH, HALL_WINDOW_ROWS, coverageType
 import headphones from '../../assets/fluent/headphones.png'
 import tickets from '../../assets/fluent/tickets.png'
 import microphone from '../../assets/fluent/microphone.png'
+import { visitGuide } from '../../domain/visitGuide'
 
 const WIDTH = 780, MARGIN = 35, PANEL = WIDTH - 2 * MARGIN
 const INK = '#2b2340', MUTED = '#574965', PAPER = '#fff8ee', WHITE = '#fffdf7'
@@ -119,6 +120,7 @@ export async function renderCardImage(event: EventCard, selection: HallSelection
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
   const segments = sortedSegments(event.segments)
+  const guide = visitGuide(event)
   const program = segments.find(segment => segment.id === selection.programId)
   const title = wrap(ctx, event.title, 44, 850, 475)
   const info = wrap(ctx, formatDate(event.date) + (event.venue ? ' · ' + event.venue : ''), 19, 650, 475)
@@ -131,8 +133,17 @@ export async function renderCardImage(event: EventCard, selection: HallSelection
   const timeline = segments.map(segment => ({
     segment,
     title: wrap(ctx, segment.title, 20, 770, 550),
+    cue: segment.cue ? wrap(ctx, '注意时机：' + segment.cue, 17, 720, 550) : [],
     notes: [segment.note, segment.reentryNote].filter(Boolean).flatMap(note => wrap(ctx, note, 17, 500, 550)),
   }))
+  const quickWidth = (PANEL - 20) / 3
+  const quick = [
+    ...guide.cues.map(cue => ({ label: cue.label, title: cue.title, detail: cue.detail + (cue.known.length + cue.unknown.length > 1 ? '；其余见时间线。' : ''), fill: cue.tone === 'alert' ? PEACH : cue.tone === 'check' ? GOLD : LILAC })),
+    { label: '重新入场', title: guide.next ? guide.next.start + '–' + guide.next.end + ' · ' + guide.next.title : '暂无已确认的时段', detail: guide.next?.reentryNote || '如需离场，请问现场工作人员。', fill: MINT },
+  ].map(item => ({ ...item, heading: wrap(ctx, item.title, 18, 770, quickWidth - 22), body: wrap(ctx, item.detail.replace(/([。！？])；/g, '$1'), 16, 500, quickWidth - 22) }))
+  const quickHeight = Math.max(...quick.map(item => 54 + item.heading.length * 23 + item.body.length * 21))
+  const routeRows = guide.stops.filter(stop => stop.key !== 'rest').map(stop => ({ title: stop.title, detail: stop.detail ? wrap(ctx, stop.detail, 17, 500, PANEL - 48) : [] }))
+  const routeHeight = routeRows.length ? 58 + routeRows.reduce((sum, row) => sum + 37 + row.detail.length * 22, 0) : 0
   const headerHeight = Math.max(200, 108 + title.length * 53 + info.length * 26)
   const hallWidth = PANEL - 36
   const mapHeight = hallWidth * HALL_DEPTH / HALL_WIDTH
@@ -141,8 +152,8 @@ export async function renderCardImage(event: EventCard, selection: HallSelection
   const seatDetail = chosen ? wrap(ctx, chosen.label + ' · ' + chosen.block + ' · ' + (affected.length ? affected.map(device => device.name).join('、') : '当前节目未标记覆盖'), 17, 700, hallWidth - 24) : []
   const hallHeight = 105 + hallTitle.length * 23 + mapHeight + (seatDetail.length ? 12 + seatDetail.length * 23 : 0)
   const quietHeight = 86 + (quiet.length + reentryText.length) * 23
-  const rowHeight = (row: typeof timeline[number]) => 37 + row.title.length * 25 + row.notes.length * 22
-  const height = Math.ceil(MARGIN + headerHeight + 23 + (event.hall ? hallHeight + 24 : 0) + 45 + timeline.reduce((sum, row) => sum + rowHeight(row) + 9, 0) + 12 + quietHeight + 21 + source.length * 20 + 64)
+  const rowHeight = (row: typeof timeline[number]) => 43 + row.title.length * 25 + row.notes.length * 22 + (row.cue.length ? 9 + row.cue.length * 22 : 0)
+  const height = Math.ceil(MARGIN + headerHeight + 25 + 43 + quickHeight + 25 + (event.hall ? hallHeight + 24 : 0) + 45 + timeline.reduce((sum, row) => sum + rowHeight(row) + 9, 0) + 12 + quietHeight + (routeHeight ? routeHeight + 15 : 0) + 21 + source.length * 20 + 64)
   // Keep the backing canvas within mobile limits even with long programs.
   const pixelRatio = Math.min(2, 4096 / height)
   canvas.width = Math.ceil(WIDTH * pixelRatio)
@@ -165,7 +176,20 @@ export async function renderCardImage(event: EventCard, selection: HallSelection
   for (const [i, line] of info.entries()) label(ctx, line, MARGIN + 26, y + 76 + title.length * 53 + i * 26, 19, 650, MUTED)
   label(ctx, '先看一眼，再决定怎么到场。', MARGIN + 26, y + headerHeight - 22, 16, 700, MUTED)
   badge(ctx, 578, y + 92, 66, -.16, MINT, art[0]); badge(ctx, 699, y + 88, 60, .21, PEACH, art[2]); badge(ctx, 638, y + 133, 84, -.13, GOLD, art[1])
-  y += headerHeight + 23
+  y += headerHeight + 25
+
+  label(ctx, '开场前，一眼看重点', MARGIN, y + 16, 25, 850)
+  if (guide.time) label(ctx, '预计演出 ' + guide.time, WIDTH - MARGIN, y + 18, 16, 750, MUTED, 'right')
+  y += 43
+  for (const [index, item] of quick.entries()) {
+    const x = MARGIN + index * (quickWidth + 10)
+    round(ctx, x + 2, y + 2, quickWidth, quickHeight, 11, INK)
+    round(ctx, x, y, quickWidth, quickHeight, 11, item.fill, INK, 1.7)
+    label(ctx, '0' + (index + 1) + ' / ' + item.label, x + 11, y + 21, 16, 850)
+    for (const [i, line] of item.heading.entries()) label(ctx, line, x + 11, y + 48 + i * 23, 18, 770)
+    for (const [i, line] of item.body.entries()) label(ctx, line, x + 11, y + 51 + item.heading.length * 23 + i * 21, 16, 500, MUTED)
+  }
+  y += quickHeight + 25
 
   if (event.hall) {
     round(ctx, MARGIN + 4, y + 4, PANEL, hallHeight, 19, INK)
@@ -202,8 +226,27 @@ export async function renderCardImage(event: EventCard, selection: HallSelection
     label(ctx, segment.start, MARGIN + 15, y + 22, 23, 850)
     label(ctx, '至 ' + segment.end, MARGIN + 15, y + 45, 16, 600, MUTED)
     for (const [i, line] of row.title.entries()) label(ctx, line, MARGIN + 130, y + 19 + i * 25, 20, 770)
-    label(ctx, FILTER_NAMES.sound + '：' + STATUS_NAMES[segment.sound] + '　' + FILTER_NAMES.flash + '：' + STATUS_NAMES[segment.flash] + '　' + REENTRY_NAMES[segment.reentry], MARGIN + 130, y + 17 + row.title.length * 25, 16, 650, MUTED)
-    for (const [i, line] of row.notes.entries()) label(ctx, line, MARGIN + 130, y + 39 + row.title.length * 25 + i * 22, 17, 500, MUTED)
+    const tags = [
+      { text: FILTER_NAMES.sound + '：' + STATUS_NAMES[segment.sound], fill: segment.sound === 'yes' ? PEACH : segment.sound === 'unknown' ? GOLD : '#f0eaf7' },
+      { text: FILTER_NAMES.flash + '：' + STATUS_NAMES[segment.flash], fill: segment.flash === 'yes' ? PEACH : segment.flash === 'unknown' ? GOLD : '#f0eaf7' },
+      { text: REENTRY_NAMES[segment.reentry], fill: segment.reentry === 'yes' ? MINT : '#f0eaf7' },
+    ]
+    let tx = MARGIN + 130
+    const tagY = y + 7 + row.title.length * 25
+    for (const tag of tags) {
+      textStyle(ctx, 15, 680)
+      const tw = ctx.measureText(tag.text).width + 14
+      round(ctx, tx, tagY, tw, 22, 5, tag.fill)
+      label(ctx, tag.text, tx + 7, tagY + 11, 15, 680)
+      tx += tw + 6
+    }
+    let notesY = y + 41 + row.title.length * 25
+    if (row.cue.length) {
+      round(ctx, MARGIN + 124, notesY - 10, PANEL - 140, row.cue.length * 22 + 2, 6, '#fff1dc')
+      for (const [i, line] of row.cue.entries()) label(ctx, line, MARGIN + 130, notesY + i * 22, 17, 720, '#743e29')
+      notesY += row.cue.length * 22 + 9
+    }
+    for (const [i, line] of row.notes.entries()) label(ctx, line, MARGIN + 130, notesY + i * 22, 17, 500, MUTED)
     y += h + 9
   }
 
@@ -214,7 +257,22 @@ export async function renderCardImage(event: EventCard, selection: HallSelection
   const reentryY = y + 53 + quiet.length * 23
   label(ctx, '已确认可重新入场', MARGIN + 18, reentryY, 19, 800)
   for (const [i, line] of reentryText.entries()) label(ctx, line, MARGIN + 18, reentryY + 25 + i * 23, 18, 500)
-  y += quietHeight + 21
+  y += quietHeight
+  if (routeRows.length) {
+    y += 15
+    round(ctx, MARGIN, y, PANEL, routeHeight, 14, '#f5eafa', INK)
+    label(ctx, '到场路线与设施', MARGIN + 18, y + 22, 21, 830)
+    let stopY = y + 52
+    for (const [i, row] of routeRows.entries()) {
+      round(ctx, MARGIN + 17, stopY - 10, 24, 24, 6, GOLD, INK, 1)
+      label(ctx, String(i + 1), MARGIN + 29, stopY + 2, 14, 800, INK, 'center')
+      label(ctx, row.title, MARGIN + 52, stopY + 2, 18, 760)
+      for (const [j, line] of row.detail.entries()) label(ctx, line, MARGIN + 52, stopY + 28 + j * 22, 17, 500, MUTED)
+      stopY += 37 + row.detail.length * 22
+    }
+    y += routeHeight
+  }
+  y += 21
   for (const [i, line] of source.entries()) label(ctx, line, MARGIN, y + i * 20, 15, 500, MUTED)
   y += source.length * 20 + 4
   if (event.hall) label(ctx, '座位颜色为主办方标注，未标记区域仍可能受到现场声光影响。', MARGIN, y, 15, 550, MUTED)
